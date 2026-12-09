@@ -2,7 +2,7 @@ use crate::model::*;
 
 /// Source of real-time system data.
 ///
-/// Implemented by the kernel's sysinfo provider and by any plugin that
+/// Implemented by the kernel's sinf provider and by any plugin that
 /// contributes extra metrics (merged via the kernel's composite provider).
 pub trait SystemDataProvider: Send {
     fn refresh_all(&mut self);

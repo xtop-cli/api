@@ -11,4 +11,4 @@ repository = "https://github.com/xtop-cli/api"
 ratatui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-xtop-plugin-api = { path = "../plugin-api" }
+xtop-plugin-api = { version = "0.1.1", path = "../plugin-api" }

@@ -26,7 +26,7 @@ name).
 ## `WidgetState` — the renderer's view (28 methods)
 
 Every renderer draws against this trait — never against kernel types. The
-kernel implements it over its live `AppState` (`xtop/src/state/widget_state.rs`)
+kernel implements it over its live `AppState` (`xtop/src/tui/widget_state.rs`)
 and the render engine hands it to the pack renderers. Read-only by design:
 widgets never mutate app state.
 
@@ -240,7 +240,7 @@ the plugin view (see [plugin-contract.md](plugin-contract.md)). The two are
 distinct contracts and deliberately do not share a name (M1.3). In the
 kernel render engine the resolution order is: **plugin widgets first, then
 the user's chosen pack for the name, then the default pack** (kernel
-`ui/layout/engine.rs` + `ui/screen.rs`): plugin widgets can replace any
+`tui/layout/engine.rs` + `tui/screen.rs`): plugin widgets can replace any
 name.
 
 ## Implementing a pack

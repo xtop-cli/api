@@ -29,8 +29,10 @@ pub use error::PluginError;
 pub use host::{AlertThresholds, HostState, RuntimeConfig};
 pub use manifest::PluginManifest;
 pub use model::{
-    BatteryInfo, CpuInfo, DiskIOInfo, DiskInfo, GpuInfo, LoadAvg, MemoryInfo, NetworkInfo,
-    ProcessInfo, SwapInfo, SystemInfo, SystemSnapshot,
+    BatteryInfo, CpuInfo, DiskDetails, DiskHealthInfo, DiskIOInfo, DiskInfo, GpuInfo, LoadAvg,
+    MemoryDetails, MemoryInfo, NetworkDetails, NetworkInfo, PartitionInfo, PressureSample,
+    ProcessDetails, ProcessInfo, RouteInfo, SwapInfo, SystemDetails, SystemInfo, SystemSnapshot,
+    WirelessInfo, ZramInfo,
 };
 pub use plugin::Plugin;
 pub use provider::SystemDataProvider;

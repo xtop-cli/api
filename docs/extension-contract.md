@@ -60,7 +60,7 @@ for exactly those ids.
 
 The kernel implements `ExtensionHost` for its live application state
 (`impl ExtensionHost for AppState` in the kernel's
-`xtop/src/plugins/extension_host.rs`) and hands extensions an
+`xtop/src/core/plugins/extension_host.rs`) and hands extensions an
 `ExtensionContext` over it. Extensions act through the context — never on
 kernel types:
 
@@ -93,7 +93,7 @@ executed against the hosted `samurai` plugin, after an optional `ctx.tick()`
 to refresh data (`extensions/extensions/xtop-extension-mcp/src/lib.rs`).
 
 The kernel's mapping of plugin errors to extension errors
-(`map_plugin_error` in `xtop/src/plugins/extension_host.rs`) is the
+(`map_plugin_error` in `xtop/src/core/plugins/extension_host.rs`) is the
 reference for cross-contract error behavior: `Recoverable`/`Fatal` map
 one-to-one, `UnknownAction` becomes a `Recoverable` message.
 

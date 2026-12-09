@@ -11,7 +11,7 @@ code.
 
 | Decision | What it means inside this repo |
 |---|---|
-| DR-1 | Data model + plugin contract types exist once, in `crates/plugin-api/src/` (`model.rs`, `host.rs`, `plugin.rs`, `context.rs`, `capability.rs`, `error.rs`, `manifest.rs`, `provider.rs`, `widget.rs`, `color.rs`). Grep gate: no `AlertThresholds` definition outside `plugin-api` (M7.4). |
+| DR-1 | Data model + plugin contract types exist once, in `crates/plugin-api/src/` (`model/` (`system`, `memory`, `disk`, `network`, `process`, `device`), `host.rs`, `plugin.rs`, `context.rs`, `capability.rs`, `error.rs`, `manifest.rs`, `provider.rs`, `widget.rs`, `color.rs`). Grep gate: no `AlertThresholds` definition outside `plugin-api` (M7.4). |
 | DR-2 | Widget render contract exists once, in `crates/widget-api/src/` (`state.rs`, `renderer.rs`, `glyph.rs`). Plugin-side widgets are `xtop-plugin-api`'s `PluginWidget`, a distinct type — no shared name with `widget-api`'s `WidgetRegistration`. Grep gate: no `WidgetRegistration` outside `widget-api`. |
 | DR-3 | No layout surface in api: layout files address widgets by plain string names (`xtop-layout` in the `layouts` repo needs no api types). |
 | DR-4 | Extension types exist once, in `crates/extension-api/src/`. |
@@ -77,13 +77,13 @@ pattern).
 
 | Change | Code anchor | Consumer impact | Migration |
 |---|---|---|---|
-| `PluginWidget` rename: plugin-api's registration type renamed from the duplicated `WidgetRegistration` to `PluginWidget` (same shape: `name` + render closure over `&dyn HostState`) | `plugin-api/src/widget.rs`, `lib.rs`; `Plugin::widget()` returns `Option<PluginWidget>` | Kernel `xtop/src/plugins/manager.rs` and `state/app.rs` import `WidgetRegistration` from `xtop_plugin_api`; samurai's `widget()` (`plugins/plugins/xtop-plugin-samurai/src/lib.rs`) names the old type | Kernel M2.3: import `PluginWidget`; delete the `PluginWidgetFn` alias in `ui/layout/engine.rs`; plugin map stays name → `PluginWidget`. Samurai M4.1. Grep gate M7.4 |
+| `PluginWidget` rename: plugin-api's registration type renamed from the duplicated `WidgetRegistration` to `PluginWidget` (same shape: `name` + render closure over `&dyn HostState`) | `plugin-api/src/widget.rs`, `lib.rs`; `Plugin::widget()` returns `Option<PluginWidget>` | Kernel `xtop/src/core/plugins/manager.rs` and `xtop/src/core/state/app.rs` import `WidgetRegistration` from `xtop_plugin_api`; samurai's `widget()` (`plugins/plugins/xtop-plugin-samurai/src/lib.rs`) names the old type | Kernel M2.3: import `PluginWidget`; delete the `PluginWidgetFn` alias in `tui/layout/engine.rs`; plugin map stays name → `PluginWidget`. Samurai M4.1. Grep gate M7.4 |
 | Reads return `Result`: `PluginContext::snapshot()`, `system_info()`, `top_processes()` now enforce `ReadSystemInfo` and return `Result<_, PluginError>` | `plugin-api/src/context.rs` | Samurai calls `ctx.snapshot()` at 5 sites (system summary, process search/top/info, analyze) and reads values directly; also `process.kill`/`threshold.set`/`config.set` already map `Err` | Samurai M4.1: handle `Result` at every `ctx.snapshot()`/read call site (report §9); kernel M2 exercises the same paths through samurai + engine |
-| Docker surface removed: `DockerInfo` struct, `SystemSnapshot::dockers` field, `SystemDataProvider::docker_info` method and root re-export deleted | `plugin-api/src/model.rs` (struct + field), `provider.rs`; api-wide grep for docker is empty | Kernel provider still assigns `dockers: vec![]` (`xtop/src/providers/sysinfo/provider.rs`) and composite still overrides `docker_info()` (`xtop/src/providers/composite.rs`) — those references cannot compile against the new api revision; nothing else consumed the surface | Kernel M2.4: drop the always-empty `dockers` assignment and the composite `docker_info` override |
+| Docker surface removed: `DockerInfo` struct, `SystemSnapshot::dockers` field, `SystemDataProvider::docker_info` method and root re-export deleted | `plugin-api/src/model/` (struct + field), `provider.rs`; api-wide grep for docker is empty | At M1 time the kernel provider still assigned `dockers: vec![]` and composite overrode `docker_info()` (`xtop/src/core/providers/composite.rs`); nothing else consumed the surface. The kernel side was removed in M2.4 | Kernel M2.4: drop the always-empty `dockers` assignment and the composite `docker_info` override |
 | Glyph helper canonicalization: packs must import `to_color`/`border_for`/`marker_for`/`ASCII_BORDER` from `xtop_widget_api::glyph` instead of re-implementing | `widget-api/src/glyph.rs` (module doc: packs MUST NOT re-implement) | Base pack `widgets/src/util.rs` hand-rolls all four helpers; the blocks pack (`widgets/packs/xtop-widget-blocks/src/lib.rs`) hand-rolls `to_color`/`ascii_border`/`border_for` (no `marker_for` — its chart hardcodes `Marker::Block`) and the two packs already diverge on `Plain` | Widgets M3.3 (base pack deletes its copies; pack-private `format_bytes`/`format_uptime`/`gauge_gradient` stay), M3.4 (blocks pack deletes its copies + `const _: ChartCharset` hack and honors `state.charset()`). Call-site detail: canonical `to_color` takes `[u8; 3]` by value (pack copies took `&[u8; 3]`); `border_for` takes the enum, not `(state, widget, native)` |
 | ratatui `0.30.2` in api (workspace dep) while consumers pin `0.29` | `api/Cargo.toml` (`ratatui = "0.30.2"`) | Consumer crates that also use ratatui directly compile two ratatui versions until aligned; `border::PLAIN` semantics changed in 0.29 already (see D3) | Kernel M2.6 (`Layout::vertical/horizontal` etc. + crossterm alignment), widgets M3.1, samurai M4.2. api is the reference: already on 0.30.2 (M1.1). MCP (extensions) uses no ratatui — unaffected |
 | `rust-version = "1.87"` + `edition 2021` policy | workspace + all member manifests (D6) | Consumers on older toolchains must bump (samurai already needs 1.87) | Kernel M2.8, widgets M3.1, samurai + mcp M4.8 |
-| `AlertThresholds` becomes the serde contract type with plain keys `cpu_high`/`mem_high`/`disk_high`; no `Default` derive (D8) | `plugin-api/src/host.rs` + round-trip test | Kernel keeps a same-shaped local copy (`xtop/src/config/schema.rs`) with `Default` 90/90/90 and converts in `plugins/host.rs` + `state/widget_state.rs` | Kernel M2.2: delete `config::AlertThresholds`; persist `xtop_plugin_api::AlertThresholds`; hand-marshalling in host.rs/widget_state.rs goes away; JSON keys stay identical |
+| `AlertThresholds` becomes the serde contract type with plain keys `cpu_high`/`mem_high`/`disk_high`; no `Default` derive (D8) | `plugin-api/src/host.rs` + round-trip test | Kernel keeps a same-shaped local copy (`xtop/src/core/config/schema.rs`) with `Default` 90/90/90 and converts in `core/plugins/host.rs` + `tui/widget_state.rs` | Kernel M2.2: delete `config::AlertThresholds`; persist `xtop_plugin_api::AlertThresholds`; hand-marshalling in host.rs/widget_state.rs goes away; JSON keys stay identical |
 | `data_dir()` doc no longer over-specifies a concrete path | `plugin-api/src/context.rs` | Doc-only change; behavior unchanged (path still host-provided) | none |
 | Glyph enums unchanged at the root (`ChartCharset`, `WidgetBorders` re-exported; serde snake_case keys `half_block`, `plain`, ...) | `widget-api/src/lib.rs`, `glyph.rs` | none — config persistence format is stable | none |
 
@@ -91,3 +91,25 @@ Reference pointers for the migrations: kernel milestone M2 (M2.2–M2.6,
 M2.8), widgets M3 (M3.1–M3.4), plugins + extensions M4 (M4.1, M4.2, M4.8),
 kernel effect wiring M5.3, and the cross-repo grep gates in M7.4, all in the
 workspace ROADMAP.
+
+## 0.1.1 - 2026-12-09 — Extended sinf details
+
+`SystemSnapshot` gains `details: SystemDetails`, an additive container for
+the sinf extended data: `MemoryDetails` (buffers/cache/shared/slab, PSI,
+zram, NUMA), `DiskDetails` (kind, inodes, SMART `DiskHealthInfo`,
+partitions), `NetworkDetails` (MAC, wireless), `ProcessDetails` (I/O,
+priority/nice, affinity, security context, cgroup limits, TCP usage,
+thread kind, open files, namespaces), `RouteInfo` and DNS servers.
+
+Consumer impact: the classic structs are unchanged, but any code that
+constructs `SystemSnapshot` with a struct literal must add the new field
+(or `..Default::default()`); `SystemSnapshot`, `SystemInfo`, `MemoryInfo`,
+`SwapInfo` and `LoadAvg` derive `Default` to keep that mechanical, as do
+`SystemDetails` and every extended detail struct (`MemoryDetails`,
+`PressureSample`, `ZramInfo`, `DiskDetails`, `DiskHealthInfo`,
+`PartitionInfo`, `NetworkDetails`, `WirelessInfo`, `RouteInfo`,
+`ProcessDetails`). The model moved from `model.rs` to `model/` (split by
+metric group, with module re-exports), so `xtop_plugin_api::model::<Type>`
+and the crate-root re-exports are unchanged. The `xtop-wasm-contract` mirror
+and the replay conversion were updated in the `plugins` repo. Providers that
+do not collect the data leave `details` at its default (empty).

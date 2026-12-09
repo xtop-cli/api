@@ -186,6 +186,7 @@ mod tests {
                     batteries: vec![],
                     gpus: vec![],
                     sys_info: SystemInfo::default(),
+                    ..SystemSnapshot::default()
                 },
             }
         }

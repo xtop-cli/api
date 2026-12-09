@@ -22,16 +22,18 @@ render closure) and serde (for `AlertThresholds`).
 | `HostState` trait | `host.rs` | read-only-plus-actions view of the kernel, implemented by the host |
 | `RuntimeConfig` | `host.rs` | theme/layout/interval/hostname view |
 | `AlertThresholds` | `host.rs` | serde contract type, see [data-model.md](data-model.md) |
-| `SystemDataProvider` trait | `provider.rs` | data source contract (kernel sysinfo provider, plugin extras) |
+| `SystemDataProvider` trait | `provider.rs` | data source contract (kernel sinf provider, plugin extras) |
 | `PluginCapability` | `capability.rs` | declared + enforced capabilities |
 | `PluginError` | `error.rs` | Recoverable / Fatal / UnknownAction |
 | `PluginWidget` | `widget.rs` | plugin widget registration (renders over `&dyn HostState`) |
 | `hex_to_rgb` | `color.rs` | `#rrggbb` → `[u8; 3]`; invalid/short inputs fall back to black per channel |
-| `model` module | `model.rs` | the shared data model, see [data-model.md](data-model.md) |
+| `model` module | `model/` | the shared data model (`system`, `memory`, `disk`, `network`, `process`, `device` submodules), see [data-model.md](data-model.md) |
 
-Everything except `model` is also re-exported at the crate root
-(`xtop_plugin_api::Plugin`, `xtop_plugin_api::PluginCapability`, ...), which
-is how the example plugin in this file and `xtop-plugin-samurai` import it.
+Everything, including every `model` type, is also re-exported at the crate
+root (`xtop_plugin_api::Plugin`, `xtop_plugin_api::PluginCapability`,
+`xtop_plugin_api::SystemSnapshot`, ...), which is how the example plugin in
+this file and `xtop-plugin-samurai` import it. The canonical model path
+`xtop_plugin_api::model::<Type>` stays stable.
 
 ## `PluginManifest`
 
@@ -149,7 +151,7 @@ honoring later.
 
 The kernel-side surface a plugin may touch; the kernel implements it for its
 live application state (`impl HostState for AppState` in the kernel's
-`xtop/src/plugins/host.rs`). Plugins never depend on kernel types — only on
+`xtop/src/core/plugins/host.rs`). Plugins never depend on kernel types — only on
 this trait. **The trait has 9 methods**:
 
 | Method | Signature | Meaning |
@@ -181,13 +183,16 @@ pub enum PluginError {
 `FATAL: <msg>`, `UnknownAction` prints `unknown action: <action>`.
 `PluginError` implements `std::error::Error`. The kernel's extension host
 maps it onto `ExtensionError` when forwarding plugin actions to extensions
-(kernel `xtop/src/plugins/extension_host.rs`).
+(kernel `xtop/src/core/plugins/extension_host.rs`).
 
 ## `SystemDataProvider`
 
 Source of real-time system data (`provider.rs`). Implemented by the kernel's
-sysinfo provider and by plugins that contribute extra metrics; the kernel
+sinf provider and by plugins that contribute extra metrics; the kernel
 merges plugin providers into the main stream through its composite provider.
+`SystemSnapshot::details` carries the extended sinf data (memory pressure,
+disk SMART/inodes, wireless, per-process I/O/security, routes and DNS);
+providers that cannot collect a field leave it empty/default.
 
 | Method | Default |
 |---|---|

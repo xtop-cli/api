@@ -34,7 +34,7 @@ api/
 Workspace facts (`Cargo.toml`):
 
 - `resolver = "2"`; members are the four crates above.
-- `[workspace.package]`: `version = "0.1.0"`, `edition = "2021"`,
+- `[workspace.package]`: `version = "0.1.1"`, `edition = "2021"`,
   `license = "GPL-3.0-or-later"`, `rust-version = "1.87"`. Edition stays 2021 on purpose
   (the 2024 sweep is deferred, ROADMAP §7).
 - `[workspace.dependencies]` (DR-7): `ratatui = "0.30.2"`,
@@ -174,11 +174,11 @@ form because restoring means deleting the section.
 - CI is local only: `./scripts/ci.sh [fmt|clippy|check|test]` from the repo
   root (fmt check, clippy `-D warnings`, workspace check/test). No GitHub
   workflows exist or are added (workspace rule).
-- The workspace carries 16 tests (plugin-api 5, widget-api 9, effect-api 2;
+- The workspace carries 17 tests (plugin-api 6, widget-api 9, effect-api 2;
   extension-api none yet) covering capability gating, `top_processes`
-  ordering, the `AlertThresholds` serde contract, the glyph mapping tables
-  and a fake-frame effect test. `cargo doc --workspace --no-deps` builds
-  warning-free.
+  ordering, the `AlertThresholds` serde contract, model `Default`
+  availability, the glyph mapping tables and a fake-frame effect test.
+  `cargo doc --workspace --no-deps` builds warning-free.
 - Grep gates that must stay green (ROADMAP M7.4): no `WidgetRegistration`
   outside `widget-api`, no `AlertThresholds` definition outside
   `plugin-api`, no `PluginWidgetFn`, no `plugins_dir_tmp`. No "docker"
