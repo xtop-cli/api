@@ -1,9 +1,10 @@
 # Widget render contract — `xtop-widget-api`
 
 `xtop-widget-api` (`api/crates/widget-api/`) is the renderer contract for
-widget packs (DR-2). Widgets are the visual parts drawn inside layout areas:
-the kernel ships a base pack, and any other pack (blocks pack, community,
-plugin) provides renderers for the same widget names or new ones.
+widget packs (DR-2). Widgets are the visual parts drawn inside layout areas.
+The kernel links no pack: it ships a native `base` renderer and loads
+runtime widget addons; a pack that links this contract provides renderers
+for existing widget names or new ones.
 
 Three pieces make up the crate:
 
@@ -26,9 +27,10 @@ name).
 ## `WidgetState` — the renderer's view (28 methods)
 
 Every renderer draws against this trait — never against kernel types. The
-kernel implements it over its live `AppState` (`xtop/src/tui/widget_state.rs`)
-and the render engine hands it to the pack renderers. Read-only by design:
-widgets never mutate app state.
+kernel implements its internal copy over the live `AppState`
+(`xtop/src/tui/widget_state.rs`) and the render engine hands it to the pack
+renderers; it does not link this crate. Read-only by design: widgets never
+mutate app state.
 
 The trait's 28 methods, grouped as in the source:
 

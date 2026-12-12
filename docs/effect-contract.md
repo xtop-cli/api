@@ -2,14 +2,15 @@
 
 `xtop-effect-api` (`api/crates/effect-api/src/lib.rs`) defines the shared
 effect contract (DR-5). Effects are **stateful, full-buffer visual
-transitions** that the kernel applies to every rendered frame — intro
+transitions** that a host applies to every rendered frame — intro
 animations, fade-ins, wipes, post-processing over the whole terminal
 picture.
 
 The crate is minimal on purpose (decision D4): exactly two public items —
-`Effect` and `EffectManifest`. No registration glue type exists yet; one is
-added when the kernel wiring (M5) needs it. The crate depends only on
-ratatui (for the `Buffer` type) and never on the kernel.
+`Effect` and `EffectManifest`. No registration glue type exists; the
+standard kernel does not link this crate, so none is needed for the runtime
+addon path. The crate depends only on ratatui (for the `Buffer` type) and
+never on the kernel.
 
 ## The contract
 
@@ -33,14 +34,16 @@ pub trait Effect: Send + Sync {
 `EffectManifest` is plain `'static` data (ids/names are compile-time
 constants), so manifests compare equal across copies of the same effect —
 the in-crate tests assert `PartialEq` on them. `Effect` requires `Send +
-Sync` (the kernel may host it behind a shared handle) and gives the effect
+Sync` (a host may hold it behind a shared handle) and gives the effect
 full ownership of its own state: everything an effect needs to remember
 lives on `self`.
 
 ## Host contract (who calls what, when)
 
-The crate docs define the host side precisely, and the kernel (M5.3, feature
-gated) is expected to implement exactly this:
+The crate docs define the host side precisely. A host that embeds this trait
+must implement exactly this; the standard kernel does not link the crate and
+instead drives installed runtime `process_json_v1` effect addons over the
+`frame` JSON protocol:
 
 1. **`on_frame` runs on every rendered frame**, after widgets and layout
    have been drawn into the ratatui buffer and **before** the terminal
@@ -116,11 +119,11 @@ tests or in the effect itself.
 
 ## Status
 
-- **Contract**: done in this crate (M1.6), with crate docs stating the host
+- **Contract**: done in this crate, with crate docs stating the host
   contract above.
-- **Implementations**: none yet. The `effects` repo is a live repo with no
-  crates; the first real effect (`xtop-effect-fade`) and the kernel's
-  feature-gated `EffectHost` wiring are milestone M5.
-- **Consumers**: none in the wild yet — the crate is validated by its own
-  tests until M5. No effect may assume a pacing guarantee beyond the host
-  contract above.
+- **Implementations**: `xtop-effect-fade` in the `effects` repository is the
+  legacy compile-time reference implementation. The standard kernel does not
+  link it or this crate; it selects installed runtime `process_json_v1` effect
+  addons (installed with `xtop effect install`).
+- **Consumers**: external effect authors. No effect may assume a pacing
+  guarantee beyond the host contract above.

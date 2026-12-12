@@ -16,8 +16,10 @@ The shared system data model lives in `xtop_plugin_api::model`
 | `model/process.rs` | `ProcessInfo`, `ProcessDetails` |
 | `model/device.rs` | `BatteryInfo`, `GpuInfo` |
 
-DR-1 makes this module the single source of truth: every struct below is
-defined once, here, and imported by every other repo — never redefined.
+DR-1 makes this module the source of truth for external authors: every
+struct below is defined once, here, and imported by the ecosystem crates —
+never redefined. The `xtop` kernel does not link this crate; it keeps
+internal copies of the same shapes under `xtop/src/core/plugin_contract`.
 Every type is re-exported from `model` (so `xtop_plugin_api::model::<Type>`
 stays stable) and from the crate root (`xtop_plugin_api::<Type>`).
 

@@ -1,10 +1,11 @@
 # Extension contract — `xtop-extension-api`
 
 `xtop-extension-api` (`api/crates/extension-api/`) is the shared extension
-protocol (DR-4). Extensions are optional behaviors the kernel can host —
-today that means **servers**: long-running integrations (the MCP server in
-`xtop-extension-mcp`) that the kernel starts on demand and that drive the
-app through an `ExtensionHost` view.
+protocol (DR-4). The contract describes **server-style** extensions:
+long-running integrations (such as the standalone MCP server in
+`xtop-extension-mcp`) that drive a host through an `ExtensionHost` view. The
+kernel does not link this crate or host server-style extensions; runtime
+extension addons execute `process_json_v1` actions instead.
 
 The crate is deliberately minimal and standalone: it declares **zero
 dependencies** and never depends on the kernel. Its crate doc anticipates
@@ -22,7 +23,7 @@ pub trait Extension: Debug + Send {
     fn manifest(&self) -> ExtensionManifest;
 
     /// Run one of the servers declared in the manifest until it ends.
-    /// The kernel dispatches `xtop <server>` style commands to this method.
+    /// A host dispatches `<server>` style commands to this method.
     fn run_server(&mut self, server_id: &str, _ctx: &mut ExtensionContext)
         -> Result<(), ExtensionError> {
         Err(ExtensionError::Unknown(format!(
@@ -33,11 +34,11 @@ pub trait Extension: Debug + Send {
 ```
 
 Only `manifest` is required; `run_server` defaults to an `Unknown` error, so
-an extension that declares a server must override it. The kernel wires
-concrete extensions: for MCP it dispatches the `xtop mcp` subcommand into
-`run_server("mcp", ...)` (kernel `commands/mcp.rs`), which blocks for the
-lifetime of the server loop (in MCP's case: a JSON-RPC 2.0 read-eval-print
-loop over stdio).
+an extension that declares a server must override it. A host that supports
+server-style extensions dispatches the matching command into
+`run_server("mcp", ...)`, which blocks for the lifetime of the server loop
+(in MCP's case: a JSON-RPC 2.0 read-eval-print loop over stdio). The kernel
+no longer ships an `xtop mcp` command or the `mcp-extension` feature.
 
 `ExtensionManifest`:
 
@@ -58,11 +59,10 @@ for exactly those ids.
 
 ## What an extension may drive — `ExtensionHost` / `ExtensionContext`
 
-The kernel implements `ExtensionHost` for its live application state
-(`impl ExtensionHost for AppState` in the kernel's
-`xtop/src/core/plugins/extension_host.rs`) and hands extensions an
-`ExtensionContext` over it. Extensions act through the context — never on
-kernel types:
+A server-style host implements `ExtensionHost` over its live state and hands
+extensions an `ExtensionContext` over it. The current kernel no longer
+implements this host path; runtime extension addons are process actions.
+Extensions act through the context — never on kernel types:
 
 ```rust
 pub trait ExtensionHost {
@@ -92,10 +92,10 @@ every MCP tool call maps onto a `(plugin_id, action, params)` tuple that is
 executed against the hosted `samurai` plugin, after an optional `ctx.tick()`
 to refresh data (`extensions/extensions/xtop-extension-mcp/src/lib.rs`).
 
-The kernel's mapping of plugin errors to extension errors
-(`map_plugin_error` in `xtop/src/core/plugins/extension_host.rs`) is the
-reference for cross-contract error behavior: `Recoverable`/`Fatal` map
-one-to-one, `UnknownAction` becomes a `Recoverable` message.
+The former kernel extension host mapped plugin errors to extension errors
+with the same intent (`Recoverable`/`Fatal` one-to-one, `UnknownAction` as a
+`Recoverable` message). That host was removed from the standard kernel;
+runtime extension addons execute `process_json_v1` actions instead.
 
 ## `ExtensionError`
 
@@ -118,9 +118,9 @@ The crate doc describes two extension flavors: **hooks** that touch config,
 theme, layout or rendering ("designed as they are needed") and **servers**.
 Only the server flavor exists today: there is no hook trait, no hook
 registration, and `ExtensionManifest` carries no hook metadata. The
-hook-style surface will be added to this crate when a real consumer (kernel
-feature) needs it — until then it stays out of the contract on purpose (no
-speculative surface, same rule as decision D4 for effects).
+hook-style surface will be added to this crate when a real host consumer
+needs it — until then it stays out of the contract on purpose (no speculative
+surface, same rule as decision D4 for effects).
 
 ## Implementing an extension
 
@@ -166,9 +166,10 @@ impl Extension for MyServer {
 }
 ```
 
-The kernel side is already demonstrated by the MCP command: create the
-extension, create `ExtensionContext::new(&mut state)` over the live app
-state, call `run_server(server_id, &mut ctx)`, and map the error up.
-Extensions consume `xtop-extension-api` as a git dependency from the
-`extensions` repo (see [architecture.md](architecture.md) for the temporary
-path-dep pattern).
+A server-style host would create the extension, create
+`ExtensionContext::new(&mut state)` over its live state, call
+`run_server(server_id, &mut ctx)`, and map the error up. The kernel no
+longer provides that host path. Extensions consume the published
+`xtop-extension-api` `0.1.1` crate from the `extensions` repo; a path
+dependency into `api/crates/` is a temporary local-development form (see
+[architecture.md](architecture.md)).

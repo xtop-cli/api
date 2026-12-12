@@ -1,9 +1,11 @@
 # api — architecture
 
-The `api` repo hosts the shared contract crates of the xtop ecosystem. Every
-other repo (`xtop` kernel, `widgets`, `plugins`, `extensions`, and later
-`effects`) depends on these crates; nothing redefines the types they own
-(workspace ROADMAP, DR-1..DR-5). The repo never depends on the kernel.
+The `api` repo hosts the author-facing contract crates of the xtop ecosystem.
+The sibling repos (`widgets`, `plugins`, `extensions`, `effects`) build
+against them; the `xtop` kernel is self-contained and keeps internal shape
+copies instead of linking them. No sibling consumer redefines the
+author-facing types they own (workspace ROADMAP, DR-1..DR-5), and the repo
+never depends on the kernel.
 
 This document covers the workspace layout, the dependency graph between the
 four crates, what each crate owns, and how sibling repos consume the crates
@@ -89,6 +91,11 @@ four crates depends on the kernel or on any sibling repo.
 | DR-4 — extension host | `Extension`, `ExtensionHost`, `ExtensionContext`, `ExtensionManifest`, `ExtensionError` | `crates/extension-api/src/` (see the [extension contract](extension-contract.md)) |
 | DR-5 — effects | `Effect` (over the rendered ratatui `Buffer` + elapsed time), `EffectManifest` | `crates/effect-api/src/` (see the [effect contract](effect-contract.md)) |
 
+The runtime addon manifest and process protocol are not an `api` surface. The
+kernel owns them internally in `xtop/src/core/addons/contract`; the
+guest-facing widget wire contract is `xtop-wasm-contract` in the `plugins`
+repository.
+
 DR-2 also states the naming rule: plugin-side widgets (rendered over
 `&dyn HostState`) are the distinct `PluginWidget` type exported by
 `xtop-plugin-api`, while `xtop-widget-api` owns the widget-pack registration
@@ -96,97 +103,78 @@ type drawn over `WidgetState`. A workspace grep gate (ROADMAP M7.4) checks
 that no `WidgetRegistration` symbol exists outside `widget-api`.
 
 Two DRs are ecosystem-wide and do not create api surface: DR-3 keeps layout
-widget names as plain strings (`xtop-layout` lives in the `layouts` repo,
-which declares no api dependency), and DR-6 puts ecosystem constants (samurai
-plugin id, action names) at the producer — the `plugins` repo — instead of in
-api.
+widget names as plain strings (the kernel owns the layout model and loader in
+`core/layout`, and the `layouts` repo ships JSONC assets), and DR-6 puts
+ecosystem constants (samurai plugin id, action names) at the producer — the
+`plugins` repo — instead of in api.
 
 ## How the ecosystem consumes the crates
 
-The four crates are **not published** to crates.io (the README states this;
-the publish plan is tracked in ROADMAP §6). Today every consumer declares the
-crates as **floating git dependencies** — `git = "https://github.com/xtop-cli/api"`
-with no `rev`/`tag` — exactly as the workspace ROADMAP §2 (DR-7) and §6
-prescribe for this cycle:
+The four crates are published at `0.1.1` on crates.io. The kernel does not
+consume them: it keeps internal copies under
+`xtop/src/core/{plugin_contract,render,addons/contract}` and links no
+`xtop-*` crate. The other repositories consume the published contracts:
 
-| Repo | Git dependency edges (from its Cargo.toml) |
+| Repo | Contract edges (from its Cargo.toml) |
 |---|---|
-| `xtop` (kernel) | `xtop-plugin-api`, `xtop-extension-api`, `xtop-widget-api` (all `git = .../api`, floating); plus git deps on widgets/layouts/plugins/extensions repos |
-| `widgets` | `xtop-widget-api`, `xtop-plugin-api` (workspace deps, git) |
-| `plugins` (samurai) | `xtop-plugin-api` (workspace dep, git) |
-| `extensions` (mcp) | `xtop-extension-api` (workspace dep, git) |
-| `effects` | none yet — repo has no crates until M5 |
-| `layouts` | none — layout files reference widgets by plain string names (DR-3); no contract types needed |
+| `xtop` (kernel) | none; internal copies of the model, render contract and addon protocol |
+| `widgets` | `xtop-widget-api`, `xtop-plugin-api` `0.1.1` (compile-time reference packs; the standard kernel links none) |
+| `plugins` (legacy samurai) | `xtop-plugin-api`, `xtop-widget-api` `0.1.1`; the wasm crates use in-repo path dependencies |
+| `extensions` (legacy MCP) | `xtop-extension-api` `0.1.1` |
+| `effects` | `xtop-effect-api` through a floating git dependency today (the published `0.1.1` crate is available for pinning) |
+| `layouts` | none — layout files reference widgets by plain string names (DR-3); no contract types needed, and `xtop-layout` is not published |
 
-Consequences of the floating form:
-
-- A consumer build resolves whatever the remote default branch of
-  `github.com/xtop-cli/api` points at. Changes made in a local working tree
-  of `api` are **not** visible to sibling repos until the owner pushes.
-- Cargo caches the fetched git revision, so local consumer builds are
-  reproducible only up to the last fetched remote HEAD.
-- Nothing can break silently from a publish/tag change because nothing is
-  published yet; the follow-up (publish the four crates to crates.io + tags,
-  then pin every consumer to the tagged api revision — or move consumers to
-  the published versions) is ROADMAP §6 step 7.
+The runtime addon protocol is not consumed from this repo. The kernel owns it
+internally, and widget guests use `xtop-wasm-contract` in the `plugins`
+repository.
 
 ### Temporary path-dependency pattern (local multi-repo development)
 
-Sibling repos validate against the *local* api working tree through temporary
-path dependencies (ROADMAP §5, M8.1/M8.2; workspace AGENTS.md). Two forms are
-used, depending on the goal:
+Sibling repos can validate against the *local* api working tree through
+temporary path dependencies (ROADMAP §5, M8.1/M8.2; workspace AGENTS.md):
 
-1. **Per-repo development**: replace the floating git dep in the consumer's
-   manifest with a path into this repo, or keep the git declaration and
-   override it with a `[patch]` section. Both point into
-   `api/crates/<crate>`:
+```toml
+# widgets/Cargo.toml — temporary (validate against the local api tree)
+[patch."https://github.com/xtop-cli/api"]
+xtop-widget-api  = { path = "../api/crates/widget-api" }
+xtop-plugin-api  = { path = "../api/crates/plugin-api" }
+```
 
-   ```toml
-   # widgets/Cargo.toml — temporary (validate against the local api tree)
-   [patch."https://github.com/xtop-cli/api"]
-   xtop-widget-api  = { path = "../api/crates/widget-api" }
-   xtop-plugin-api  = { path = "../api/crates/plugin-api" }
-   ```
+A direct path dep works the same way when the consumer has no git
+declaration to patch:
 
-   A direct path dep works the same way when the consumer has no git
-   declaration to patch:
+```toml
+xtop-plugin-api = { path = "../api/crates/plugin-api" }   # temporary
+```
 
-   ```toml
-   xtop-plugin-api = { path = "../api/crates/plugin-api" }   # temporary
-   ```
+Absolute `file://` URLs into `api/crates/<crate>` are equivalent. The repos
+sit side by side in the workspace, so `../api/...` relative paths are the
+norm. A combined verification workspace can wire every repository together
+with path deps and run tests/clippy across the ecosystem.
 
-   Absolute `file://` URLs into `api/crates/<crate>` are equivalent. The
-   repos sit side by side in the workspace, so `../api/...` relative paths
-   are the norm.
-
-2. **Combined verification (M8.1)**: a scratch workspace under the workspace
-   `tmp/verify-ws` wires *all* repos together with path deps, so
-   `cargo test`/clippy across the whole ecosystem proves one combined
-   compile.
-
-Both forms are temporary by rule: **every manifest is restored to its
-floating git deps before the owner pushes** (M8.2; final manifest state must
-be exactly what the owner pushes). A `[patch]` section is the least invasive
-form because restoring means deleting the section.
+Path dependencies and `[patch]` sections are development-only and must be
+restored before committing or pushing. A `[patch]` section is the least
+invasive form because restoring means deleting the section.
 
 ## Repo hygiene and local CI
 
 - CI is local only: `./scripts/ci.sh [fmt|clippy|check|test]` from the repo
   root (fmt check, clippy `-D warnings`, workspace check/test). No GitHub
   workflows exist or are added (workspace rule).
-- The workspace carries 17 tests (plugin-api 6, widget-api 9, effect-api 2;
-  extension-api none yet) covering capability gating, `top_processes`
-  ordering, the `AlertThresholds` serde contract, model `Default`
-  availability, the glyph mapping tables and a fake-frame effect test.
+- The workspace tests cover capability gating, `top_processes` ordering, the
+  `AlertThresholds` serde contract, model `Default` availability, the glyph
+  mapping tables and a fake-frame effect test.
   `cargo doc --workspace --no-deps` builds warning-free.
 - Grep gates that must stay green (ROADMAP M7.4): no `WidgetRegistration`
   outside `widget-api`, no `AlertThresholds` definition outside
   `plugin-api`, no `PluginWidgetFn`, no `plugins_dir_tmp`. No "docker"
   symbol exists anywhere in this repo (M1.4).
 
-## Publish plan (pointer)
+## Publication state
 
-The push order and the publish/pin follow-up live in the workspace
-ROADMAP, §6: api is pushed first (contracts first — everything depends on
-it); crates.io publication of the four crates plus tags, and the pinning of
-consumer git deps, are step 7.
+The four author contracts are published at `0.1.1` on crates.io. The kernel
+package `xtop-cli 0.1.2` is published separately on crates.io (branch
+`release/v0.1.2`, 2026-12-11) and does not consume these crates. Repository
+tags and the pinning of the remaining consumer git dependency are tracked in
+the workspace ROADMAP, §6. There is no addon contract crate in this
+workspace.
