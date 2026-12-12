@@ -5,7 +5,6 @@ members = [
     "crates/effect-api",
     "crates/extension-api",
     "crates/widget-api",
-    "crates/addon-api",
 ]
 
 [workspace.package]
