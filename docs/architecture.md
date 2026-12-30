@@ -61,16 +61,16 @@ widget draw ops for `Draw` nodes. No crate depends on the kernel.
 | `widgets`, `extensions`, `effects` | unchanged legacy consumers of the `0.1.1` contracts |
 
 Temporary path dependencies or `[patch]` sections are development-only and
-must be restored before committing/pushing. Once the new API crates are
-published on explicit order, consumers switch from local path deps to the
-versioned crates in `api`.
+must be restored before committing/pushing. The new API crates are now
+published at `0.0.1` on crates.io, so consumers can switch from local path
+deps to the versioned crates in `api`.
 
 ## Publication state
 
 - Legacy: the four `0.1.1` author crates were published previously.
-- New: `xtop-addon-api` and `xtop-layer-api` are `0.0.1`, **not published**
-  by this workspace; publication order when requested is
-  `xtop-addon-api` -> `xtop-layer-api` -> `xtop-cli`.
+- New: `xtop-addon-api 0.0.1` and `xtop-layer-api 0.0.1` were published on
+  crates.io on 2026-12-30, in that dependency order. Next in the planned
+  order when requested is `xtop-cli 0.1.3`.
 - Kernel: `xtop-cli 0.1.2` is published; the local `0.1.3` release is not
   published.
 

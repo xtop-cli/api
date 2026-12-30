@@ -24,6 +24,9 @@ crates/
 | `addon-api` | Shared serde data model (`SystemSnapshot`, processes, details, network packet/link counters), `AddonManifest`/`AddonKind`/`AddonProtocol`, `ProcessRequest`/`ProcessResponse`, `EffectFrame`/`EffectPatch`, widget wire (`State`, `DrawList`, `Op`, `Request`, `Response`, ...). No host traits or renderer interfaces. |
 | `layer-api` | `LayerManifest` (`xtop-layer.json`), `LayerRequest`/`LayerResponse`, `LayerDescription`, scene tree (`Split`, `Panel`, `Text`, `Gauge`, `Bar`, `Sparkline`, `Chart`, `Table`, `ProcessTable`, `Widget`, `Draw`), actions/config/state/theme, generic runtime-provider bridge (`ProviderRequest`/`ProviderResponse`, `GuestRuntime`, `GuestDescriptor`). Depends on `addon-api` for the model. |
 
+Both protocol crates are published on crates.io at `0.0.1` (2026-12-30),
+in dependency order: `xtop-addon-api` then `xtop-layer-api`.
+
 ## Legacy crates
 
 `xtop-plugin-api`, `xtop-widget-api`, `xtop-effect-api` and

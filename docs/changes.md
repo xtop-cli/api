@@ -136,4 +136,5 @@ do not collect the data leave `details` at its default (empty).
   `fullscreen`).
 - The four older author crates stay at `0.1.1` as legacy SDKs; the kernel
   links both new crates and no longer keeps internal copies of the public
-  protocols. Neither new crate has been published in this pass.
+  protocols. Both new crates were published at `0.0.1` on crates.io on
+  2026-12-30: `xtop-addon-api` first, then `xtop-layer-api`.
