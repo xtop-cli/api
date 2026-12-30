@@ -1,0 +1,16 @@
+[package]
+name = "xtop-layer-api"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Protocol-only layer contract for xtop: manifests, scenes, requests and runtime providers"
+repository = "https://github.com/xtop-cli/api"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+xtop-addon-api = { version = "0.0.1", path = "../addon-api" }
+
+[dev-dependencies]
+serde_json.workspace = true

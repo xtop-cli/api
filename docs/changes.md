@@ -113,3 +113,27 @@ metric group, with module re-exports), so `xtop_plugin_api::model::<Type>`
 and the crate-root re-exports are unchanged. The `xtop-wasm-contract` mirror
 and the replay conversion were updated in the `plugins` repo. Providers that
 do not collect the data leave `details` at its default (empty).
+
+## 2026-12-30 — two protocol APIs, legacy SDKs frozen
+
+- Added `xtop-addon-api` (`0.0.1`): protocol-only shared serde model (with
+  network packet/error/drop/multicast/collision/MTU/link-speed and link
+  state/carrier/duplex fields), addon manifest/kinds/protocols,
+  `ProcessRequest`/`ProcessResponse`, effect frame/patch types and the widget
+  wire contract. No host traits (`Plugin`, `WidgetState`, `Effect`,
+  `Extension`) are part of it.
+- Added `xtop-layer-api` (`0.0.1`): layer manifest (`xtop-layer.json`),
+  operations (`describe`, `render`, `command`, `shutdown`), typed
+  request/response with snapshot/state/size/config/theme, scene tree
+  (`Split`, `Panel`, `Text`, `Gauge`, `Bar`, `Sparkline`, `Chart`, `Table`,
+  `ProcessTable`, `Widget`), controlled `Draw` escape reusing widget-wire
+  ops, action/config/state schemas, `LayerTheme`, and the generic
+  runtime-provider bridge (`ProviderRequest`/`ProviderResponse`,
+  `GuestRuntime`, `GuestDescriptor`, provider operations). Depends on
+  `xtop-addon-api` for the data model.
+- `xtop-layer-api` responses include optional `LayerState` updates so a layer
+  can own its declared state (`selection`, `search`, `sort`, `focus`,
+  `fullscreen`).
+- The four older author crates stay at `0.1.1` as legacy SDKs; the kernel
+  links both new crates and no longer keeps internal copies of the public
+  protocols. Neither new crate has been published in this pass.

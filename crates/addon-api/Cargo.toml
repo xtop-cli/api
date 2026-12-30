@@ -1,0 +1,15 @@
+[package]
+name = "xtop-addon-api"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Protocol-only addon contract for xtop: data model, manifests and wire formats"
+repository = "https://github.com/xtop-cli/api"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

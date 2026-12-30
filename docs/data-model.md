@@ -1,5 +1,11 @@
 # Data model — `xtop_plugin_api::model`
 
+> Note (2026-12-30): the current shared model for new consumers is
+> `xtop_addon_api::model` (`xtop-addon-api 0.0.1`), which adds serde/default
+> derives and network packet/error/drop/multicast/collision/MTU/link-speed
+> and link state/carrier/duplex fields. `xtop_plugin_api::model` documented
+> here remains the legacy `0.1.1` shape.
+
 Current version: `0.1.1` (workspace/`plugin-api` version; see the 0.1.1 entry
 in [changes.md](changes.md)).
 
